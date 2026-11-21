@@ -91,18 +91,34 @@ exports.handler = async function (event) {
       .limit(500);
     if (error) throw error;
 
+    // Link firmati: TUTTI in una sola richiesta a Supabase (createSignedUrls).
+    // Prima si chiedeva un link per volta: con molte prenotazioni la funzione
+    // superava i 10 secondi di Netlify e il login dava errore 504 (fix 21/11/2026).
+    const tuttiPath = [];
+    for (const r of (righe || [])) {
+      const mappa = r.documenti || {};
+      for (const campo of Object.keys(mappa)) { if (mappa[campo]) tuttiPath.push(mappa[campo]); }
+    }
+    const linkPerPath = {};
+    for (let i = 0; i < tuttiPath.length; i += 500) {
+      try {
+        const { data: lote, error: le } = await supabase.storage.from(BUCKET).createSignedUrls(tuttiPath.slice(i, i + 500), 1209600);
+        if (le || !lote) continue;
+        lote.forEach(function (x) {
+          if (x && x.path && x.signedUrl && !x.error) {
+            linkPerPath[x.path] = x.signedUrl.startsWith('http') ? x.signedUrl : SUPABASE_URL + x.signedUrl;
+          }
+        });
+      } catch (e) { /* se un blocco non riesce, quei documenti restano senza link */ }
+    }
+
     const out = [];
     for (const r of (righe || [])) {
       const docs = [];
       const mappa = r.documenti || {};
       for (const campo of Object.keys(mappa)) {
-        try {
-          const { data: sd, error: se } = await supabase.storage.from(BUCKET).createSignedUrl(mappa[campo], 1209600);
-          if (!se && sd && sd.signedUrl) {
-            const url = sd.signedUrl.startsWith('http') ? sd.signedUrl : SUPABASE_URL + sd.signedUrl;
-            docs.push({ label: LABELS[campo] || campo, url: url });
-          }
-        } catch (e) { /* salta singolo file non trovato */ }
+        const url = linkPerPath[mappa[campo]];
+        if (url) docs.push({ label: LABELS[campo] || campo, url: url });
       }
       out.push({
         id: r.id, created_at: r.created_at, stato: r.stato, corso: r.corso, sede: r.sede,
