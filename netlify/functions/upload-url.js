@@ -26,7 +26,7 @@ const TIPI_OK = {
   'image/jpg': 'jpg'
 };
 
-const MAX_BYTES = 8 * 1024 * 1024; // 8 MB per file
+const MAX_BYTES = 3 * 1024 * 1024; // 3 MB per file (richiesta cliente 29/11/2026; le foto vengono ridotte nel browser)
 
 function headers() {
   return {
@@ -72,7 +72,7 @@ exports.handler = async function (event) {
       return { statusCode: 400, headers: headers(), body: JSON.stringify({ error: 'Formato non ammesso per ' + f.field + ' (solo PDF, PNG, JPG)' }) };
     }
     if (typeof f.size === 'number' && f.size > MAX_BYTES) {
-      return { statusCode: 400, headers: headers(), body: JSON.stringify({ error: 'File troppo grande per ' + f.field + ' (max 8 MB)' }) };
+      return { statusCode: 400, headers: headers(), body: JSON.stringify({ error: 'File troppo grande per ' + f.field + ' (max 3 MB)' }) };
     }
   }
 

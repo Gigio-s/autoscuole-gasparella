@@ -293,6 +293,7 @@
 
 <script src="chatbot.js" defer></script>
 <script src="visite-data.js"></script>
+<script src="documenti-upload.js"></script>
 <script>
 (function () {
   'use strict';
@@ -451,14 +452,20 @@
     var mail = val('cqMail');
     var btn = form.querySelector('button[type=submit]');
 
+    // Foto ridotte in automatico + limite 3 MB per file (documenti-upload.js)
+    if (window.DocUpload) await DocUpload.pronti();
     var files = [];
     Object.keys(FILE_MAP).forEach(function(id){
       var inp = document.getElementById(id);
       if (inp && inp.files && inp.files[0]) {
-        var f = inp.files[0];
+        var f = window.DocUpload ? DocUpload.file(inp) : inp.files[0];
+        if (!f) return;
         files.push({ field: FILE_MAP[id], filename: f.name, contentType: f.type, size: f.size, file: f });
       }
     });
+
+    var troppo = files.filter(function(x){ return window.DocUpload && x.size > DocUpload.MAX_BYTES; });
+    if (troppo.length) { alert('Alcuni file superano il limite di 3 MB: ' + troppo.map(function(x){ return x.filename; }).join(', ') + '.\nCarica una foto del documento oppure un PDF piu\' leggero.'); return; }
 
     var oldTxt = btn.textContent;
     btn.disabled = true; btn.textContent = 'Invio in corso...';
@@ -467,6 +474,7 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ extra_ue: false, foto: true, files: files.map(function(f){ return { field: f.field, filename: f.filename, contentType: f.contentType, size: f.size }; }) })
       });
+      if (r1.status === 400) { var e1 = await r1.json().catch(function(){ return {}; }); throw new Error(e1.error || 'File non valido'); }
       if (!r1.ok) throw new Error('backend');
       var d1 = await r1.json();
 
