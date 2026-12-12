@@ -1,3 +1,14 @@
+/* Carica il consenso cookie + statistiche (Clarity + GA4) su ogni pagina */
+(function () {
+  try {
+    var BASE = /\/legale\//.test(location.pathname) ? "../" : "";
+    var s = document.createElement("script");
+    s.src = BASE + "consent.js?v=20261212";
+    s.defer = true;
+    document.head.appendChild(s);
+  } catch (e) {}
+})();
+
 /* =============================================================
    Assistente Autoscuole Gasparella - chatbot guidato a regole
    -------------------------------------------------------------
