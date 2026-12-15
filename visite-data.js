@@ -32,12 +32,30 @@
   function fromIso(s){ var p = s.split('-'); return new Date(parseInt(p[0],10), parseInt(p[1],10)-1, parseInt(p[2],10)); }
   function chiave(pre, sede, isoData, ora){ return pre + sede + '|' + isoData + '|' + ora; }
 
-  // Periodo visibile: mese in corso + i 2 successivi (es. a novembre: nov, dic, gen;
-  // dal 1 dicembre: dic, gen, feb). Si aggiorna da solo ogni mese.
-  var MESI_VISIBILI = 3;
+  // Periodo visibile: mese in corso + i 6 successivi, cosi' ci sono sempre almeno
+  // 6 mesi pieni di date (richiesta cliente 15/12/2026; es. a dicembre: fino a fine giugno).
+  // Si aggiorna da solo ogni mese.
+  var MESI_VISIBILI = 7;
   function fineFinestra(){
     var oggi = new Date();
-    return new Date(oggi.getFullYear(), oggi.getMonth() + MESI_VISIBILI, 0); // ultimo giorno del 3o mese
+    return new Date(oggi.getFullYear(), oggi.getMonth() + MESI_VISIBILI, 0); // ultimo giorno dell'ultimo mese
+  }
+
+  // Festivi: le date del calendario fisso che cadono in questi giorni non vengono
+  // proposte (le date aggiunte a mano dal gestionale restano, anche se festive).
+  var FESTIVI_FISSI = ['01-01','01-06','04-25','05-01','06-02','08-15','11-01','12-08','12-25','12-26'];
+  function pasqua(anno){ // algoritmo di Gauss/Meeus: domenica di Pasqua
+    var a = anno % 19, b = Math.floor(anno / 100), c = anno % 100, d = Math.floor(b / 4), e = b % 4;
+    var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var mese = Math.floor((h + l - 7 * m + 114) / 31), giorno = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(anno, mese - 1, giorno);
+  }
+  function festivo(d){
+    if (FESTIVI_FISSI.indexOf(pad(d.getMonth() + 1) + '-' + pad(d.getDate())) !== -1) return true;
+    var p = pasqua(d.getFullYear());
+    var pasquetta = new Date(p.getFullYear(), p.getMonth(), p.getDate() + 1);
+    return iso(d) === iso(p) || iso(d) === iso(pasquetta);
   }
 
   // Date fisse del calendario settimanale, da domani in avanti, fino a "fine"
@@ -57,6 +75,7 @@
         d.setDate(d.getDate() + diff);
       }
       for (var dd = new Date(d); dd <= fine; dd.setDate(dd.getDate() + step)) {
+        if (festivo(dd)) continue; // niente visite nei giorni festivi
         out.push({ when: new Date(dd), iso: iso(dd), ora: g.ora, tipo: 'fissa' });
       }
     });
@@ -100,6 +119,7 @@
     iso: iso,
     fromIso: fromIso,
     fineFinestra: fineFinestra,
+    festivo: festivo,
     elencoDate: elencoDate
   };
 })(window);
