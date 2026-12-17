@@ -58,7 +58,7 @@
     return iso(d) === iso(p) || iso(d) === iso(pasquetta);
   }
 
-  // Date fisse del calendario settimanale, da domani in avanti, fino a "fine"
+  // Date fisse del calendario settimanale, da oggi in avanti, fino a "fine"
   function dateFisse(sede, fine){
     var oggi = new Date(); oggi.setHours(0,0,0,0);
     var out = [];
@@ -71,7 +71,7 @@
       } else {
         d = new Date(oggi);
         var diff = (g.dow - d.getDay() + 7) % 7;
-        if (diff === 0) diff = 7; // sempre a partire dalla prossima occorrenza
+        // diff 0 = oggi: la visita di oggi resta prenotabile fino all'orario della visita (richiesta 16/12/2026)
         d.setDate(d.getDate() + diff);
       }
       for (var dd = new Date(d); dd <= fine; dd.setDate(dd.getDate() + step)) {
@@ -82,7 +82,7 @@
     return out;
   }
 
-  // Date aggiunte dal gestionale per una sede (da domani in avanti, fino a "fine")
+  // Date aggiunte dal gestionale per una sede (da oggi in avanti, fino a "fine")
   function dateAggiunte(sede, stati, fine){
     var oggi = new Date(); oggi.setHours(0,0,0,0);
     var pre = PRE_SI + sede.nome + '|';
@@ -92,7 +92,7 @@
       var parti = k.slice(pre.length).split('|'); // [iso, ora]
       if (parti.length !== 2 || !/^\d{4}-\d{2}-\d{2}$/.test(parti[0])) return;
       var d = fromIso(parti[0]);
-      if (d <= oggi || d > fine) return;
+      if (d < oggi || d > fine) return;
       out.push({ when: d, iso: parti[0], ora: parti[1], tipo: 'aggiunta' });
     });
     return out;

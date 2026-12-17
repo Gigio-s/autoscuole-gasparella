@@ -333,20 +333,26 @@
     return sede.giorni.map(function(g){ return GIORNI[g.dow] + ' ' + g.ora + (g.quindicinale ? ' (ogni 2 settimane)' : ''); }).join(' &middot; ');
   }
 
-  // Le prenotazioni si chiudono alle 18:00 della sera prima della visita
-  function bloccata(dd){
-    var now = new Date();
-    var cutoff = new Date(dd.getFullYear(), dd.getMonth(), dd.getDate() - 1, 18, 0, 0, 0);
-    return now >= cutoff;
+  // Chiusura prenotazioni (richiesta cliente 17/12/2026):
+  //  - visita del pomeriggio (dalle 13:00 in poi): si prenota fino alle 12:00 del giorno stesso
+  //  - visita del mattino (es. Montegalda sabato 8:30): si prenota fino alle 18:00 del giorno prima
+  var ORA_CHIUSURA_GIORNO_STESSO = 12;  // mezzogiorno
+  var ORA_INIZIO_POMERIGGIO = 13;
+  function bloccata(dd, ora){
+    var h = parseInt(String(ora || '00:00').split(':')[0], 10) || 0;
+    var cutoff = h >= ORA_INIZIO_POMERIGGIO
+      ? new Date(dd.getFullYear(), dd.getMonth(), dd.getDate(), ORA_CHIUSURA_GIORNO_STESSO, 0, 0, 0)
+      : new Date(dd.getFullYear(), dd.getMonth(), dd.getDate() - 1, 18, 0, 0, 0);
+    return new Date() >= cutoff;
   }
 
-  // Date di una sede nel mese in corso e nei 2 successivi: calendario fisso
+  // Date di una sede nel periodo visibile (vedi visite-data.js): calendario fisso
   // meno le date tolte dal gestionale, piu' quelle aggiunte
   function prossimeDate(sede){
     return window.VISITE.elencoDate(sede, STATI_VISITE)
       .filter(function(x){ return !x.tolta; })
       .map(function(x){
-        return { when: x.when, ora: x.ora, label: fmtData(x.when) + ' alle ' + x.ora, bloccata: bloccata(x.when) };
+        return { when: x.when, ora: x.ora, label: fmtData(x.when) + ' alle ' + x.ora, bloccata: bloccata(x.when, x.ora) };
       });
   }
 
